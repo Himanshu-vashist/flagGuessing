@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flag Master</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Righteous&amp;family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    * { box-sizing: border-box; }
+    .font-title { font-family: 'Righteous', cursive; }
+    .font-body { font-family: 'Nunito', sans-serif; }
+
+    @keyframes float-in {
+      from { opacity: 0; transform: translateY(30px) scale(0.8); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(255,200,50,0.3); }
+      50% { box-shadow: 0 0 40px rgba(255,200,50,0.6); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    @keyframes pop-correct {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    @keyframes timer-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    @keyframes slide-down {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes confetti-fall {
+      0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100px) rotate(720deg); opacity: 0; }
+    }
+    .animate-float { animation: float-in 0.5s ease-out forwards; }
+    .animate-shake { animation: shake 0.5s ease; }
+    .animate-pop { animation: pop-correct 0.4s ease; }
+    .animate-slide { animation: slide-down 0.4s ease-out; }
+
+    .flag-bubble {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .flag-bubble:hover:not(.disabled) {
+      transform: scale(1.08);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    }
+    .flag-bubble.disabled { pointer-events: none; }
+    .flag-bubble.correct-pick {
+      animation: pop-correct 0.4s ease;
+      box-shadow: 0 0 0 4px #22c55e, 0 0 30px rgba(34,197,94,0.5);
+    }
+    .flag-bubble.wrong-pick {
+      animation: shake 0.5s ease;
+      box-shadow: 0 0 0 4px #ef4444, 0 0 30px rgba(239,68,68,0.4);
+      opacity: 0.6;
+    }
+    .flag-bubble.reveal-correct {
+      box-shadow: 0 0 0 4px #22c55e, 0 0 30px rgba(34,197,94,0.5);
+    }
+
+    .timer-bar-track {
+      height: 8px;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .timer-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.1s linear;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+    }
+
+    .star-particle {
+      position: absolute;
+      font-size: 20px;
+      animation: confetti-fall 1.5s ease-out forwards;
+      pointer-events: none;
+    }
+
+    .rules-card {
+      backdrop-filter: blur(10px);
+    }
+
+    .difficulty-btn {
+      transition: all 0.2s ease;
+    }
+    .difficulty-btn:hover {
+      transform: translateY(-3px);
+    }
+    .difficulty-btn.active {
+      transform: scale(1.05);
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="font-body h-full overflow-auto" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 40%, #0f172a 100%);">
+  <main id="app-wrapper" class="w-full h-full relative" style="min-height: 100%;"><!-- Decorative background elements -->
+   <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+    <div class="absolute top-10 left-10 w-32 h-32 rounded-full opacity-10" style="background: radial-gradient(circle, #fbbf24, transparent);"></div>
+    <div class="absolute bottom-20 right-20 w-48 h-48 rounded-full opacity-10" style="background: radial-gradient(circle, #3b82f6, transparent);"></div>
+    <div class="absolute top-1/2 left-1/4 w-24 h-24 rounded-full opacity-5" style="background: radial-gradient(circle, #ec4899, transparent);"></div>
+   </div>
+   <div class="relative z-10 flex flex-col items-center w-full px-4 py-6"><!-- SCREEN: Start -->
+    <section id="screen-start" class="flex flex-col items-center justify-center w-full max-w-lg" style="min-height: 90%;">
+     <div class="text-center animate-float">
+      <div class="text-6xl mb-4">
+       🏳️‍🌈
+      </div>
+      <h1 id="title-el" class="font-title text-5xl md:text-6xl mb-2" style="color: #fbbf24; text-shadow: 0 0 30px rgba(251,191,36,0.4);">Flag Master</h1>
+      <p id="subtitle-el" class="text-lg mb-8" style="color: #94a3b8;">Test Your Global Knowledge</p>
+     </div>
+     <div class="flex flex-col gap-3 w-full max-w-xs mb-6"><button onclick="showRules()" class="difficulty-btn w-full py-3 px-6 rounded-xl font-bold text-base flex items-center justify-center gap-2" style="background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1);"> <i data-lucide="book-open" style="width:20px;height:20px;"></i> How to Play </button> <button onclick="showSolution()" class="difficulty-btn w-full py-3 px-6 rounded-xl font-bold text-base flex items-center justify-center gap-2" style="background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1);"> <i data-lucide="lightbulb" style="width:20px;height:20px;"></i> Study Flags </button>
+     </div>
+     <p class="text-sm font-bold mb-3" style="color: #64748b;">CHOOSE DIFFICULTY</p>
+     <div class="flex gap-3 mb-4"><button onclick="startGame('easy')" class="difficulty-btn py-3 px-6 rounded-xl font-bold text-base" style="background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; box-shadow: 0 4px 15px rgba(34,197,94,0.4);"> 🌱 Easy </button> <button onclick="startGame('medium')" class="difficulty-btn py-3 px-6 rounded-xl font-bold text-base" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; box-shadow: 0 4px 15px rgba(245,158,11,0.4);"> 🔥 Medium </button> <button onclick="startGame('hard')" class="difficulty-btn py-3 px-6 rounded-xl font-bold text-base" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; box-shadow: 0 4px 15px rgba(239,68,68,0.4);"> 💀 Hard </button>
+     </div>
+    </section><!-- SCREEN: Rules -->
+    <section id="screen-rules" class="hidden flex flex-col items-center w-full max-w-lg">
+     <div class="rules-card w-full rounded-2xl p-6 animate-slide" style="background: rgba(30,41,59,0.9); border: 1px solid rgba(255,255,255,0.1);">
+      <div class="flex items-center gap-3 mb-5">
+       <div class="w-10 h-10 rounded-full flex items-center justify-center" style="background: linear-gradient(135deg, #fbbf24, #f59e0b);"><i data-lucide="book-open" style="width:20px;height:20px;color:#0f172a;"></i>
+       </div>
+       <h2 class="font-title text-2xl" style="color: #fbbf24;">How to Play</h2>
+      </div>
+      <div class="space-y-4 mb-6">
+       <div class="flex gap-3 items-start"><span class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style="background: rgba(251,191,36,0.2); color: #fbbf24;">1</span>
+        <div>
+         <p class="font-bold" style="color: #e2e8f0;">Identify the Flag</p>
+         <p class="text-sm" style="color: #94a3b8;">A country name appears at the top. Find its flag among four options.</p>
+        </div>
+       </div>
+       <div class="flex gap-3 items-start"><span class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style="background: rgba(251,191,36,0.2); color: #fbbf24;">2</span>
+        <div>
+         <p class="font-bold" style="color: #e2e8f0;">Beat the Clock</p>
+         <p class="text-sm" style="color: #94a3b8;">You have <strong style="color:#fbbf24;">5 seconds</strong> per question. The timer bar shows remaining time.</p>
+        </div>
+       </div>
+       <div class="flex gap-3 items-start"><span class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style="background: rgba(251,191,36,0.2); color: #fbbf24;">3</span>
+        <div>
+         <p class="font-bold" style="color: #e2e8f0;">Score Points</p>
+         <p class="text-sm" style="color: #94a3b8;">Correct = <span style="color:#22c55e;">+10 pts</span> + time bonus. Wrong or timeout = <span style="color:#ef4444;">0 pts</span>.</p>
+        </div>
+       </div>
+       <div class="flex gap-3 items-start"><span class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style="background: rgba(251,191,36,0.2); color: #fbbf24;">4</span>
+        <div>
+         <p class="font-bold" style="color: #e2e8f0;">Difficulty Levels</p>
+         <p class="text-sm" style="color: #94a3b8;"><span style="color:#22c55e;">🌱 Easy</span> — Common flags, distinct designs<br><span style="color:#f59e0b;">🔥 Medium</span> — Trickier flags, some look-alikes<br><span style="color:#ef4444;">💀 Hard</span> — Similar flags that test precision</p>
+        </div>
+       </div>
+       <div class="flex gap-3 items-start"><span class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style="background: rgba(251,191,36,0.2); color: #fbbf24;">5</span>
+        <div>
+         <p class="font-bold" style="color: #e2e8f0;">10 Rounds</p>
+         <p class="text-sm" style="color: #94a3b8;">Each game has 10 questions. Try to get a perfect score!</p>
+        </div>
+       </div>
+      </div><button onclick="hideRules()" class="w-full py-3 rounded-xl font-bold" style="background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #0f172a;"> Got It! </button>
+     </div>
+    </section><!-- SCREEN: Solution / Study -->
+    <section id="screen-solution" class="hidden flex flex-col items-center w-full max-w-2xl">
+     <div class="rules-card w-full rounded-2xl p-6 animate-slide" style="background: rgba(30,41,59,0.9); border: 1px solid rgba(255,255,255,0.1);">
+      <div class="flex items-center justify-between mb-5">
+       <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full flex items-center justify-center" style="background: linear-gradient(135deg, #3b82f6, #2563eb);"><i data-lucide="globe" style="width:20px;height:20px;color:#fff;"></i>
+        </div>
+        <h2 class="font-title text-2xl" style="color: #60a5fa;">Study Flags</h2>
+       </div><button onclick="hideSolution()" class="w-8 h-8 rounded-full flex items-center justify-center" style="background: rgba(255,255,255,0.1); color: #94a3b8;"> <i data-lucide="x" style="width:18px;height:18px;"></i> </button>
+      </div>
+      <p class="text-sm mb-4" style="color: #94a3b8;">Memorize these flags before playing!</p>
+      <div id="solution-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5 max-h-96 overflow-y-auto pr-1" style="scrollbar-width: thin; scrollbar-color: #334155 transparent;"></div><button onclick="hideSolution()" class="w-full py-3 rounded-xl font-bold" style="background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff;"> Back to Menu </button>
+     </div>
+    </section><!-- SCREEN: Game -->
+    <section id="screen-game" class="hidden flex flex-col items-center w-full max-w-lg"><!-- HUD -->
+     <div class="w-full flex items-center justify-between mb-2 animate-slide">
+      <div class="flex items-center gap-2"><span class="text-sm font-bold" style="color: #64748b;">ROUND</span> <span id="round-num" class="font-title text-xl" style="color: #e2e8f0;">1/10</span>
+      </div>
+      <div id="difficulty-badge" class="px-3 py-1 rounded-full text-xs font-bold" style="background: rgba(34,197,94,0.2); color: #22c55e;">
+       🌱 EASY
+      </div>
+      <div class="flex items-center gap-2"><i data-lucide="trophy" style="width:18px;height:18px;color:#fbbf24;"></i> <span id="score-display" class="font-title text-xl" style="color: #fbbf24;">0</span>
+      </div>
+     </div><!-- Timer -->
+     <div class="w-full mb-4">
+      <div class="timer-bar-track w-full" style="background: rgba(255,255,255,0.08);">
+       <div id="timer-fill" class="timer-bar-fill" style="width: 100%; background: linear-gradient(90deg, #22c55e, #16a34a);"></div>
+      </div>
+      <div class="flex justify-between mt-1"><span id="timer-text" class="text-xs font-bold" style="color: #94a3b8;">5.0s</span> <span id="streak-display" class="text-xs font-bold" style="color: #f59e0b;">🔥 0 streak</span>
+      </div>
+     </div><!-- Question -->
+     <div class="w-full text-center mb-6">
+      <p class="text-sm font-bold mb-1" style="color: #64748b;">WHICH FLAG BELONGS TO</p>
+      <h2 id="country-name" class="font-title text-3xl md:text-4xl animate-slide" style="color: #e2e8f0; text-shadow: 0 0 20px rgba(226,232,240,0.2);"></h2>
+     </div><!-- Flag Grid -->
+     <div id="flag-grid" class="grid grid-cols-2 gap-4 w-full max-w-sm mb-4"></div><!-- Feedback -->
+     <div id="feedback" class="hidden w-full text-center py-3 rounded-xl font-bold text-lg animate-slide" style="background: rgba(255,255,255,0.05);"></div>
+    </section><!-- SCREEN: Results -->
+    <section id="screen-results" class="hidden flex flex-col items-center justify-center w-full max-w-lg" style="min-height: 80%;">
+     <div id="results-card" class="w-full rounded-2xl p-8 text-center animate-float" style="background: rgba(30,41,59,0.9); border: 1px solid rgba(255,255,255,0.1); position: relative; overflow: hidden;">
+      <div id="confetti-container" class="absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+      <div class="relative z-10">
+       <div id="results-emoji" class="text-6xl mb-3"></div>
+       <h2 class="font-title text-3xl mb-1" style="color: #fbbf24;">Game Over!</h2>
+       <p id="results-subtitle" class="text-sm mb-6" style="color: #94a3b8;"></p>
+       <div class="flex justify-center gap-6 mb-6">
+        <div class="text-center">
+         <p class="text-xs font-bold" style="color: #64748b;">SCORE</p>
+         <p id="final-score" class="font-title text-4xl" style="color: #fbbf24;">0</p>
+        </div>
+        <div class="text-center">
+         <p class="text-xs font-bold" style="color: #64748b;">CORRECT</p>
+         <p id="final-correct" class="font-title text-4xl" style="color: #22c55e;">0/10</p>
+        </div>
+        <div class="text-center">
+         <p class="text-xs font-bold" style="color: #64748b;">BEST STREAK</p>
+         <p id="final-streak" class="font-title text-4xl" style="color: #f59e0b;">0</p>
+        </div>
+       </div>
+       <div class="flex gap-3"><button onclick="goHome()" class="flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2" style="background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1);"> <i data-lucide="home" style="width:18px;height:18px;"></i> Home </button> <button onclick="restartGame()" class="flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2" style="background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #0f172a;"> <i data-lucide="rotate-ccw" style="width:18px;height:18px;"></i> Play Again </button>
+       </div>
+      </div>
+     </div>
+    </section>
+   </div>
+  </main>
+  <script>
+    // ===== FLAG DATA =====
+    // SVG flag representations using simple geometric designs
+    const FLAGS = {
+      // EASY - very distinctive flags
+      "Japan": { colors: ["#fff","#BC002D"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><circle cx="50%" cy="50%" r="20%" fill="${c[1]}"/>` },
+      "France": { colors: ["#002395","#fff","#ED2939"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Germany": { colors: ["#000","#DD0000","#FFCC00"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+      "Italy": { colors: ["#009246","#fff","#CE2B37"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Sweden": { colors: ["#004B87","#FECC00"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><rect x="0" y="40%" width="100%" height="20%" fill="${c[1]}"/><rect x="30%" y="0" width="15%" height="100%" fill="${c[1]}"/>` },
+      "Brazil": { colors: ["#009739","#FEDD00","#002776"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><polygon points="50,12 90,50 50,88 10,50" fill="${c[1]}" transform="scale(1)"/><circle cx="50%" cy="50%" r="14%" fill="${c[2]}"/>` },
+      "Canada": { colors: ["#FF0000","#fff"], draw: (c) => `<rect width="25%" height="100%" fill="${c[0]}"/><rect x="25%" width="50%" height="100%" fill="${c[1]}"/><rect x="75%" width="25%" height="100%" fill="${c[0]}"/><text x="50%" y="58%" text-anchor="middle" font-size="40" fill="${c[0]}">🍁</text>` },
+      "Switzerland": { colors: ["#FF0000","#fff"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><rect x="35%" y="20%" width="30%" height="60%" fill="${c[1]}"/><rect x="20%" y="35%" width="60%" height="30%" fill="${c[1]}"/>` },
+      "Greece": { colors: ["#004C98","#fff"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><rect y="0" width="100%" height="11.1%" fill="${c[1]}"/><rect y="22.2%" width="100%" height="11.1%" fill="${c[1]}"/><rect y="44.4%" width="100%" height="11.1%" fill="${c[1]}"/><rect y="66.6%" width="100%" height="11.1%" fill="${c[1]}"/><rect y="88.8%" width="100%" height="11.2%" fill="${c[1]}"/><rect width="37%" height="55.5%" fill="${c[0]}"/><rect x="14%" y="0" width="9%" height="55.5%" fill="${c[1]}"/><rect y="22%" width="37%" height="11%" fill="${c[1]}"/>` },
+      "Turkey": { colors: ["#E30A17","#fff"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><circle cx="42%" cy="50%" r="20%" fill="${c[1]}"/><circle cx="47%" cy="50%" r="16%" fill="${c[0]}"/><polygon points="62,42 65,50 72,50 66,55 68,62 62,57 56,62 58,55 52,50 59,50" fill="${c[1]}"/>` },
+      "South Korea": { colors: ["#fff","#CD2E3A","#0047A0","#000"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><circle cx="50%" cy="50%" r="20%" fill="${c[1]}"/><path d="M50,30 A20,20 0 0,1 50,70 A10,10 0 0,0 50,50 A10,10 0 0,1 50,30" fill="${c[2]}"/>` },
+      "Bangladesh": { colors: ["#006A4E","#F42A41"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><circle cx="45%" cy="50%" r="20%" fill="${c[1]}"/>` },
+
+      // MEDIUM - some similar ones
+      "Ireland": { colors: ["#169B62","#fff","#FF883E"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Belgium": { colors: ["#000","#FDDA24","#EF3340"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Netherlands": { colors: ["#AE1C28","#fff","#21468B"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+      "Russia": { colors: ["#fff","#0039A6","#D52B1E"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+      "Austria": { colors: ["#ED2939","#fff"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[0]}"/>` },
+      "Thailand": { colors: ["#A51931","#F4F5F8","#2D2A4A"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><rect y="16.6%" width="100%" height="66.8%" fill="${c[1]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[2]}"/>` },
+      "Poland": { colors: ["#fff","#DC143C"], draw: (c) => `<rect width="100%" height="50%" fill="${c[0]}"/><rect y="50%" width="100%" height="50%" fill="${c[1]}"/>` },
+      "Indonesia": { colors: ["#FF0000","#fff"], draw: (c) => `<rect width="100%" height="50%" fill="${c[0]}"/><rect y="50%" width="100%" height="50%" fill="${c[1]}"/>` },
+      "Ukraine": { colors: ["#005BBB","#FFD500"], draw: (c) => `<rect width="100%" height="50%" fill="${c[0]}"/><rect y="50%" width="100%" height="50%" fill="${c[1]}"/>` },
+      "Norway": { colors: ["#BA0C2F","#fff","#00205B"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><rect x="25%" y="0" width="20%" height="100%" fill="${c[1]}"/><rect y="37%" width="100%" height="26%" fill="${c[1]}"/><rect x="29%" y="0" width="12%" height="100%" fill="${c[2]}"/><rect y="40%" width="100%" height="20%" fill="${c[2]}"/>` },
+      "Denmark": { colors: ["#C8102E","#fff"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><rect x="28%" y="0" width="14%" height="100%" fill="${c[1]}"/><rect y="38%" width="100%" height="24%" fill="${c[1]}"/>` },
+      "Finland": { colors: ["#fff","#002F6C"], draw: (c) => `<rect width="100%" height="100%" fill="${c[0]}"/><rect x="25%" y="0" width="15%" height="100%" fill="${c[1]}"/><rect y="38%" width="100%" height="24%" fill="${c[1]}"/>` },
+
+      // HARD - very similar flags
+      "Monaco": { colors: ["#CE1126","#fff"], draw: (c) => `<rect width="100%" height="50%" fill="${c[0]}"/><rect y="50%" width="100%" height="50%" fill="${c[1]}"/>` },
+      "Romania": { colors: ["#002B7F","#FCD116","#CE1126"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Chad": { colors: ["#002664","#FECB00","#C60C30"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Ivory Coast": { colors: ["#F77F00","#fff","#009E60"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Mali": { colors: ["#14B53A","#FCD116","#CE1126"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[2]}"/>` },
+      "Nigeria": { colors: ["#008751","#fff"], draw: (c) => `<rect width="33.3%" height="100%" fill="${c[0]}"/><rect x="33.3%" width="33.4%" height="100%" fill="${c[1]}"/><rect x="66.7%" width="33.3%" height="100%" fill="${c[0]}"/>` },
+      "Hungary": { colors: ["#CE2939","#fff","#477050"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+      "Bulgaria": { colors: ["#fff","#00966E","#D62612"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+      "Luxembourg": { colors: ["#EF3340","#fff","#00A3E0"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+      "Sierra Leone": { colors: ["#1EB53A","#fff","#0072C6"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+      "Colombia": { colors: ["#FCD116","#003893","#CE1126"], draw: (c) => `<rect width="100%" height="50%" fill="${c[0]}"/><rect y="50%" width="100%" height="25%" fill="${c[1]}"/><rect y="75%" width="100%" height="25%" fill="${c[2]}"/>` },
+      "Armenia": { colors: ["#D90012","#0033A0","#F2A800"], draw: (c) => `<rect width="100%" height="33.3%" fill="${c[0]}"/><rect y="33.3%" width="100%" height="33.4%" fill="${c[1]}"/><rect y="66.7%" width="100%" height="33.3%" fill="${c[2]}"/>` },
+    };
+
+    // Difficulty pools with confusable groups
+    const POOLS = {
+      easy: ["Japan","France","Germany","Sweden","Brazil","Canada","Switzerland","Greece","Turkey","South Korea","Bangladesh","Ukraine"],
+      medium: ["Italy","Ireland","Belgium","Netherlands","Russia","Austria","Thailand","Poland","Indonesia","Norway","Denmark","Finland","Japan","Brazil","Sweden","Switzerland"],
+      hard: ["Monaco","Indonesia","Poland","Romania","Chad","Ireland","Ivory Coast","Italy","Mali","Nigeria","Belgium","Hungary","Bulgaria","Luxembourg","Sierra Leone","Netherlands","Russia","Austria","Colombia","Armenia","France"]
+    };
+
+    // Similar-flag confusable groups for harder distractors
+    const CONFUSABLES = {
+      "France": ["Italy","Ireland","Belgium","Romania","Chad"],
+      "Italy": ["France","Ireland","Ivory Coast","Mali","Nigeria"],
+      "Ireland": ["Italy","Ivory Coast","France"],
+      "Belgium": ["Germany","Chad","Romania","Mali"],
+      "Romania": ["Chad","Belgium","Mali","France"],
+      "Chad": ["Romania","Belgium","Mali","France"],
+      "Ivory Coast": ["Ireland","Italy","Mali"],
+      "Mali": ["Romania","Chad","Ivory Coast","Belgium"],
+      "Netherlands": ["Russia","Luxembourg","France"],
+      "Russia": ["Netherlands","Luxembourg","France"],
+      "Luxembourg": ["Netherlands","Russia","France"],
+      "Poland": ["Indonesia","Monaco"],
+      "Indonesia": ["Poland","Monaco"],
+      "Monaco": ["Poland","Indonesia"],
+      "Austria": ["Netherlands","Hungary","Latvia"],
+      "Hungary": ["Bulgaria","Italy","Ireland"],
+      "Bulgaria": ["Hungary","Sierra Leone","Russia"],
+      "Norway": ["Denmark","Finland","Sweden","Iceland"],
+      "Denmark": ["Norway","Finland","Sweden"],
+      "Finland": ["Denmark","Norway","Sweden"],
+      "Sweden": ["Norway","Denmark","Finland"],
+      "Germany": ["Belgium","Hungary"],
+      "Nigeria": ["Italy","Ireland","Ivory Coast"],
+      "Ukraine": ["Sweden"],
+      "Colombia": ["Romania","Chad"],
+      "Armenia": ["Colombia","Hungary"],
+      "Sierra Leone": ["Bulgaria","Hungary","Luxembourg"],
+      "Thailand": ["Netherlands","France"],
+      "South Korea": ["Japan","Bangladesh"],
+      "Bangladesh": ["Japan","South Korea"],
+    };
+
+    // ===== GAME STATE =====
+    let currentDifficulty = 'easy';
+    let currentRound = 0;
+    let totalRounds = 10;
+    let score = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let correctCount = 0;
+    let timerInterval = null;
+    let timeLeft = 5000;
+    let gameQuestions = [];
+    let answered = false;
+
+    // ===== SCREEN MANAGEMENT =====
+    function showScreen(id) {
+      ['screen-start','screen-rules','screen-solution','screen-game','screen-results'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function showRules() { showScreen('screen-rules'); lucide.createIcons(); }
+    function hideRules() { showScreen('screen-start'); }
+
+    function showSolution() {
+      showScreen('screen-solution');
+      const grid = document.getElementById('solution-grid');
+      grid.innerHTML = '';
+      const allCountries = Object.keys(FLAGS).sort();
+      allCountries.forEach((country, i) => {
+        const card = document.createElement('div');
+        card.className = 'flex flex-col items-center gap-1 p-2 rounded-lg animate-float';
+        card.style.cssText = `background: rgba(255,255,255,0.05); animation-delay: ${i * 30}ms; opacity: 0;`;
+        card.innerHTML = `
+          <svg viewBox="0 0 100 66" class="w-full rounded" style="border: 1px solid rgba(255,255,255,0.15);">${FLAGS[country].draw(FLAGS[country].colors)}</svg>
+          <span class="text-xs font-bold text-center" style="color: #e2e8f0;">${country}</span>
+        `;
+        grid.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+    function hideSolution() { showScreen('screen-start'); }
+
+    function goHome() { showScreen('screen-start'); }
+
+    // ===== FLAG SVG GENERATION =====
+    function createFlagSVG(country) {
+      const flag = FLAGS[country];
+      if (!flag) return '<svg viewBox="0 0 100 66"><rect width="100" height="66" fill="#334155"/><text x="50" y="36" text-anchor="middle" fill="#94a3b8" font-size="10">?</text></svg>';
+      return `<svg viewBox="0 0 100 66">${flag.draw(flag.colors)}</svg>`;
+    }
+
+    // ===== QUESTION GENERATION =====
+    function generateQuestions(difficulty) {
+      const pool = [...POOLS[difficulty]];
+      const questions = [];
+      const used = new Set();
+
+      for (let i = 0; i < totalRounds && pool.length > 0; i++) {
+        // Pick answer
+        let available = pool.filter(c => !used.has(c));
+        if (available.length === 0) { available = [...pool]; used.clear(); }
+        const answer = available[Math.floor(Math.random() * available.length)];
+        used.add(answer);
+
+        // Pick 3 distractors, preferring confusables for medium/hard
+        let distractors = [];
+        const confusable = (CONFUSABLES[answer] || []).filter(c => c !== answer && FLAGS[c]);
+
+        if (difficulty === 'hard' && confusable.length > 0) {
+          // Use mostly confusables
+          const shuffledConf = confusable.sort(() => Math.random() - 0.5);
+          distractors = shuffledConf.slice(0, 3);
+        } else if (difficulty === 'medium' && confusable.length > 0) {
+          // Mix confusables and random
+          const shuffledConf = confusable.sort(() => Math.random() - 0.5);
+          distractors = shuffledConf.slice(0, 2);
+        }
+
+        // Fill remaining with random
+        const allFlags = Object.keys(FLAGS).filter(c => c !== answer && !distractors.includes(c));
+        while (distractors.length < 3) {
+          const rand = allFlags[Math.floor(Math.random() * allFlags.length)];
+          if (!distractors.includes(rand)) distractors.push(rand);
+        }
+
+        // Shuffle options
+        const options = [answer, ...distractors.slice(0, 3)].sort(() => Math.random() - 0.5);
+        questions.push({ answer, options });
+      }
+      return questions;
+    }
+
+    // ===== GAME LOGIC =====
+    function startGame(difficulty) {
+      currentDifficulty = difficulty;
+      currentRound = 0;
+      score = 0;
+      streak = 0;
+      bestStreak = 0;
+      correctCount = 0;
+      gameQuestions = generateQuestions(difficulty);
+      showScreen('screen-game');
+      updateDifficultyBadge();
+      nextRound();
+    }
+
+    function restartGame() {
+      startGame(currentDifficulty);
+    }
+
+    function updateDifficultyBadge() {
+      const badge = document.getElementById('difficulty-badge');
+      const styles = {
+        easy: { bg: 'rgba(34,197,94,0.2)', color: '#22c55e', text: '🌱 EASY' },
+        medium: { bg: 'rgba(245,158,11,0.2)', color: '#f59e0b', text: '🔥 MEDIUM' },
+        hard: { bg: 'rgba(239,68,68,0.2)', color: '#ef4444', text: '💀 HARD' }
+      };
+      const s = styles[currentDifficulty];
+      badge.style.background = s.bg;
+      badge.style.color = s.color;
+      badge.textContent = s.text;
+    }
+
+    function nextRound() {
+      if (currentRound >= totalRounds) {
+        endGame();
+        return;
+      }
+
+      answered = false;
+      const q = gameQuestions[currentRound];
+      document.getElementById('round-num').textContent = `${currentRound + 1}/${totalRounds}`;
+      document.getElementById('score-display').textContent = score;
+      document.getElementById('streak-display').textContent = `🔥 ${streak} streak`;
+
+      const countryEl = document.getElementById('country-name');
+      countryEl.textContent = q.answer;
+      countryEl.className = 'font-title text-3xl md:text-4xl animate-slide';
+
+      // Generate flag bubbles
+      const grid = document.getElementById('flag-grid');
+      grid.innerHTML = '';
+      q.options.forEach((country, i) => {
+        const bubble = document.createElement('button');
+        bubble.className = 'flag-bubble rounded-2xl overflow-hidden animate-float';
+        bubble.style.cssText = `animation-delay: ${i * 80}ms; opacity: 0; border: 3px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); aspect-ratio: 3/2;`;
+        bubble.setAttribute('aria-label', `Flag option ${i + 1}`);
+        bubble.innerHTML = createFlagSVG(country);
+        bubble.dataset.country = country;
+        bubble.onclick = () => handleAnswer(country, bubble);
+        grid.appendChild(bubble);
+      });
+
+      // Hide feedback
+      document.getElementById('feedback').classList.add('hidden');
+
+      // Start timer
+      startTimer();
+      lucide.createIcons();
+    }
+
+    function startTimer() {
+      timeLeft = 5000;
+      const fill = document.getElementById('timer-fill');
+      const text = document.getElementById('timer-text');
+
+      fill.style.width = '100%';
+      fill.style.background = 'linear-gradient(90deg, #22c55e, #16a34a)';
+
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeLeft -= 50;
+        const pct = Math.max(0, timeLeft / 5000 * 100);
+        fill.style.width = pct + '%';
+        text.textContent = (timeLeft / 1000).toFixed(1) + 's';
+
+        if (pct < 40) {
+          fill.style.background = 'linear-gradient(90deg, #ef4444, #dc2626)';
+        } else if (pct < 70) {
+          fill.style.background = 'linear-gradient(90deg, #f59e0b, #d97706)';
+        }
+
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          if (!answered) handleTimeout();
+        }
+      }, 50);
+    }
+
+    function handleAnswer(country, bubble) {
+      if (answered) return;
+      answered = true;
+      clearInterval(timerInterval);
+
+      const q = gameQuestions[currentRound];
+      const isCorrect = country === q.answer;
+
+      // Disable all bubbles
+      document.querySelectorAll('.flag-bubble').forEach(b => b.classList.add('disabled'));
+
+      if (isCorrect) {
+        bubble.classList.add('correct-pick');
+        const timeBonus = Math.floor(timeLeft / 500);
+        const roundScore = 10 + timeBonus;
+        score += roundScore;
+        streak++;
+        correctCount++;
+        if (streak > bestStreak) bestStreak = streak;
+
+        showFeedback(`✅ Correct! +${roundScore} pts`, '#22c55e');
+        spawnStars(bubble);
+      } else {
+        bubble.classList.add('wrong-pick');
+        streak = 0;
+
+        // Reveal correct
+        document.querySelectorAll('.flag-bubble').forEach(b => {
+          if (b.dataset.country === q.answer) b.classList.add('reveal-correct');
+        });
+
+        showFeedback(`❌ That was ${q.answer}`, '#ef4444');
+      }
+
+      document.getElementById('score-display').textContent = score;
+      document.getElementById('streak-display').textContent = `🔥 ${streak} streak`;
+
+      currentRound++;
+      setTimeout(nextRound, 1800);
+    }
+
+    function handleTimeout() {
+      answered = true;
+      streak = 0;
+
+      document.querySelectorAll('.flag-bubble').forEach(b => {
+        b.classList.add('disabled');
+        if (b.dataset.country === gameQuestions[currentRound].answer) b.classList.add('reveal-correct');
+      });
+
+      showFeedback(`⏰ Time's up! It was ${gameQuestions[currentRound].answer}`, '#f59e0b');
+      document.getElementById('streak-display').textContent = `🔥 ${streak} streak`;
+
+      currentRound++;
+      setTimeout(nextRound, 1800);
+    }
+
+    function showFeedback(text, color) {
+      const fb = document.getElementById('feedback');
+      fb.classList.remove('hidden');
+      fb.textContent = text;
+      fb.style.color = color;
+      fb.style.borderLeft = `4px solid ${color}`;
+      fb.className = 'w-full text-center py-3 rounded-xl font-bold text-base animate-slide';
+      fb.style.background = 'rgba(255,255,255,0.05)';
+    }
+
+    function spawnStars(el) {
+      const rect = el.getBoundingClientRect();
+      const parent = el.closest('section');
+      for (let i = 0; i < 6; i++) {
+        const star = document.createElement('div');
+        star.className = 'star-particle';
+        star.textContent = ['⭐','✨','🌟'][Math.floor(Math.random() * 3)];
+        star.style.left = (rect.left + rect.width * Math.random()) + 'px';
+        star.style.top = (rect.top - 10) + 'px';
+        star.style.animationDelay = (i * 100) + 'ms';
+        star.style.position = 'fixed';
+        star.style.zIndex = '999';
+        document.body.appendChild(star);
+        setTimeout(() => star.remove(), 2000);
+      }
+    }
+
+    // ===== RESULTS =====
+    function endGame() {
+      clearInterval(timerInterval);
+      showScreen('screen-results');
+
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-correct').textContent = `${correctCount}/${totalRounds}`;
+      document.getElementById('final-streak').textContent = bestStreak;
+
+      let emoji, subtitle;
+      const pct = correctCount / totalRounds;
+      if (pct === 1) { emoji = '🏆'; subtitle = 'Perfect score! You\'re a true Flag Master!'; }
+      else if (pct >= 0.8) { emoji = '🌟'; subtitle = 'Amazing! You really know your flags!'; }
+      else if (pct >= 0.6) { emoji = '👍'; subtitle = 'Good job! Keep practicing to improve!'; }
+      else if (pct >= 0.4) { emoji = '📚'; subtitle = 'Not bad! Study more flags to level up!'; }
+      else { emoji = '💪'; subtitle = 'Keep trying! Check the Study section for help.'; }
+
+      document.getElementById('results-emoji').textContent = emoji;
+      document.getElementById('results-subtitle').textContent = subtitle;
+
+      if (pct >= 0.8) spawnConfetti();
+      lucide.createIcons();
+    }
+
+    function spawnConfetti() {
+      const container = document.getElementById('confetti-container');
+      container.innerHTML = '';
+      const confettiColors = ['#fbbf24','#22c55e','#3b82f6','#ef4444','#ec4899','#8b5cf6'];
+      for (let i = 0; i < 40; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.cssText = `
+          left: ${Math.random() * 100}%;
+          top: ${Math.random() * 30}%;
+          background: ${confettiColors[Math.floor(Math.random() * confettiColors.length)]};
+          animation: confetti-fall ${1 + Math.random() * 2}s ease-out ${Math.random() * 0.5}s forwards;
+          transform: rotate(${Math.random() * 360}deg);
+        `;
+        container.appendChild(piece);
+      }
+    }
+
+    // ===== ELEMENT SDK =====
+    const defaultConfig = {
+      game_title: 'Flag Master',
+      subtitle_text: 'Test Your Global Knowledge',
+      background_color: '#0f172a',
+      surface_color: '#1e293b',
+      text_color: '#e2e8f0',
+      accent_color: '#fbbf24',
+      action_color: '#3b82f6',
+      font_family: 'Nunito',
+      font_size: 16,
+    };
+
+    function applyConfig(config) {
+      const bg = config.background_color || defaultConfig.background_color;
+      const surface = config.surface_color || defaultConfig.surface_color;
+      const text = config.text_color || defaultConfig.text_color;
+      const accent = config.accent_color || defaultConfig.accent_color;
+      const action = config.action_color || defaultConfig.action_color;
+      const font = config.font_family || defaultConfig.font_family;
+      const fontSize = config.font_size || defaultConfig.font_size;
+
+      document.body.style.background = `linear-gradient(135deg, ${bg} 0%, ${surface} 40%, ${bg} 100%)`;
+
+      const titleEl = document.getElementById('title-el');
+      const subtitleEl = document.getElementById('subtitle-el');
+      if (titleEl) {
+        titleEl.textContent = config.game_title || defaultConfig.game_title;
+        titleEl.style.color = accent;
+        titleEl.style.fontFamily = `Righteous, ${font}, cursive`;
+        titleEl.style.fontSize = `${fontSize * 3}px`;
+      }
+      if (subtitleEl) {
+        subtitleEl.textContent = config.subtitle_text || defaultConfig.subtitle_text;
+        subtitleEl.style.color = text;
+        subtitleEl.style.fontFamily = `${font}, sans-serif`;
+        subtitleEl.style.fontSize = `${fontSize * 1.1}px`;
+      }
+
+      // Apply font to body
+      document.body.style.fontFamily = `${font}, Nunito, sans-serif`;
+
+      // Country name
+      const cn = document.getElementById('country-name');
+      if (cn) {
+        cn.style.color = text;
+        cn.style.fontFamily = `Righteous, ${font}, cursive`;
+        cn.style.fontSize = `${fontSize * 2}px`;
+      }
+
+      // Score
+      const sd = document.getElementById('score-display');
+      if (sd) sd.style.color = accent;
+
+      // Rules and study headings
+      document.querySelectorAll('.rules-card').forEach(c => {
+        c.style.background = `rgba(${hexToRgb(surface)}, 0.9)`;
+      });
+
+      // Font sizing for body text
+      document.querySelectorAll('.font-body, p, span, button').forEach(el => {
+        if (!el.classList.contains('font-title') && !el.id) {
+          el.style.fontFamily = `${font}, Nunito, sans-serif`;
+        }
+      });
+    }
+
+    function hexToRgb(hex) {
+      const r = parseInt(hex.slice(1,3), 16);
+      const g = parseInt(hex.slice(3,5), 16);
+      const b = parseInt(hex.slice(5,7), 16);
+      return `${r},${g},${b}`;
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => { applyConfig(config); },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+            { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+            { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+            { get: () => config.accent_color || defaultConfig.accent_color, set: (v) => { config.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); } },
+            { get: () => config.action_color || defaultConfig.action_color, set: (v) => { config.action_color = v; window.elementSdk.setConfig({ action_color: v }); } },
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['game_title', config.game_title || defaultConfig.game_title],
+          ['subtitle_text', config.subtitle_text || defaultConfig.subtitle_text],
+        ])
+      });
+    }
+
+    // Init icons
+    lucide.createIcons();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9dbdb846969847da',t:'MTc3MzQzMzAyMi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
